@@ -121,11 +121,11 @@ button.primary:hover { background: color-mix(in srgb, var(--accent) 85%, #fff); 
 button.ghost { border: 1px solid var(--card-border); background: transparent; }
 
 #devices { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-#devices:empty::before { content: "Close the vendor app, then scan."; color: var(--muted); font-size: 14px; }
+#devices:empty::before { content: "Zárd be a gyári alkalmazást, majd indíts keresést."; color: var(--muted); font-size: 14px; }
 #devices button { width: 100%; text-align: left; display: flex; justify-content: space-between; }
-#devices button::after { content: "Connect"; color: var(--muted); font-size: 13px; }
+#devices button::after { content: "Csatlakozás"; color: var(--muted); font-size: 13px; }
 #devices button[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-#devices button[aria-current="true"]::after { content: "Connected"; color: var(--accent); }
+#devices button[aria-current="true"]::after { content: "Csatlakoztatva"; color: var(--accent); }
 
 .hero { justify-items: center; padding: 22px 16px; }
 .orb {
@@ -304,7 +304,7 @@ input.text {
   background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text);
 }
 #designs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-#designs:empty::before { content: "No saved designs yet."; color: var(--muted); font-size: 13px; }
+#designs:empty::before { content: "Még nincs mentett minta."; color: var(--muted); font-size: 13px; }
 #designs li { display: flex; align-items: center; gap: 8px; }
 #designs .design-apply { flex: 1; text-align: left; display: flex; align-items: center; gap: 10px; }
 #designs .swatches { display: inline-flex; }
@@ -340,3 +340,8 @@ input.text {
 
 .meter { height: 8px; border-radius: 999px; background: rgb(128 128 128 / .2); overflow: hidden; }
 .meter span { display: block; height: 100%; width: var(--level, 0%); background: var(--accent); transition: width 80ms linear; }
+
+/* Magyar felület: hosszabb menüfeliratok */
+.tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tabs button { overflow-wrap: anywhere; }
+main { padding-top: max(18px, env(safe-area-inset-top)); padding-bottom: max(28px, env(safe-area-inset-bottom)); }
