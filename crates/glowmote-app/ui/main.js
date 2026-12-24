@@ -1146,20 +1146,23 @@ async function startPoint() {
         index = count === 1 ? 0 : (index < 0 ? Math.floor(Math.random()*count) : (index+1+Math.floor(Math.random()*(count-1)))%count);
         const rgb = balance($("point-color").value);
         const max = Number($("point-brightness").value);
-        const duration = 180 + (100-Number($("point-speed").value))*18;
+        const speed = Number($("point-speed").value);
+        const slow = (100-speed)/99;
+        const duration = 35 + 1927*slow;
         if (mode === 0) {
           await pixel(index,rgb,max);
           await pointWait(duration);
         } else {
-          const steps = 8;
+          const steps = speed >= 85 ? 4 : speed >= 65 ? 6 : 8;
           for (let j=1; j<steps*2 && alive(); j++) {
             const level = Math.sin(Math.PI*j/(steps*2));
-            await pixel(index,rgb,Math.max(1,Math.round(max*level)));
-            await pointWait(duration/(steps*2));
+            // Encode the intensity directly in RGB; some controllers ignore per-pixel brightness.
+            await pixel(index, mix("#000000", rgb, (max / 100) * level), 100);
+            await pointWait(Math.max(25, duration/(steps*2)));
           }
         }
         await pixel(index,"#000000",100);
-        if (alive()) await pointWait(40);
+        if (alive()) await pointWait(5 + 35*slow);
       }
     } catch(e) { setStatus(String(e),true); }
     finally {
