@@ -1034,14 +1034,28 @@ function saveFlicker() {
 }
 
 // Speeds spread from half to one and a half times the slider value.
+let flickerMode = 1;
 function flicker() {
   showPower(true);
   const colors = flickerColors();
   const base = Number($("flicker-speed").value);
-  const pixels = Array.from({ length: ledCount() }, () => balance(pick(colors)));
+  const pixels = Array.from({ length: ledCount() }, () => {
+    const color = balance(pick(colors));
+    return flickerMode === 0 ? mix("#000000", color, Number($("star-brightness").value) / 100) : color;
+  });
   const speeds = pixels.map(() => Math.min(100, Math.max(1, Math.round(base * (0.5 + Math.random())))));
-  run("diy_animate", { pixels, mode: 1, speeds });
+  run("diy_animate", { pixels, mode: flickerMode, speeds });
 }
+
+function selectFlickerMode(mode) {
+  flickerMode = mode;
+  $("flicker-controls").hidden = false;
+  $("star-brightness-row").hidden = mode !== 0;
+  $("flicker-hint").textContent = mode === 0 ? "A LED-ek eltérő sebességgel, átmenet nélkül villognak." : "Minden LED külön színt és saját pulzálási sebességet kap.";
+  $("flicker-play").textContent = mode === 0 ? "Csillagszikrázás" : "Pislákolás";
+}
+$("star-brightness").addEventListener("input", () => { $("star-brightness-value").textContent = `${$("star-brightness").value}%`; });
+$("star-brightness").addEventListener("change", flicker);
 
 function swatchButton(name, colors, action) {
   const button = document.createElement("button");
@@ -1057,7 +1071,12 @@ function swatchButton(name, colors, action) {
 $("moods").replaceChildren(
   swatchButton("Gyertya", ["#ff8a1a", "#5a1800"], candle),
   swatchButton("Pislákolás", FLICKER_PRESETS[0][1], () => {
-    $("flicker-controls").hidden = false;
+    selectFlickerMode(1);
+    flicker();
+  }),
+  swatchButton("Csillagszikrázás", ["#ffffff", "#000000"], () => {
+    selectFlickerMode(0);
+    setFlickerColors(["#ffffff"]);
     flicker();
   }),
 );

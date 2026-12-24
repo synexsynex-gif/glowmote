@@ -61,7 +61,7 @@
           <div class="presets" id="moods"></div>
         </div>
         <div id="flicker-controls" class="stack" hidden>
-          <p class="hint">Minden LED külön színt és saját pulzálási sebességet kap.</p>
+          <p id="flicker-hint" class="hint">Minden LED külön színt és saját pulzálási sebességet kap.</p>
           <div class="scene-colors">
             <div id="flicker-colors" class="wells"></div>
             <div class="row">
@@ -73,6 +73,10 @@
           <div class="slider">
             <label for="flicker-speed">Sebesség <output id="flicker-speed-value">30%</output></label>
             <input id="flicker-speed" type="range" min="5" max="90" value="30">
+          </div>
+          <div id="star-brightness-row" class="slider" hidden>
+            <label for="star-brightness">Csillagok fényereje <output id="star-brightness-value">100%</output></label>
+            <input id="star-brightness" type="range" min="1" max="100" value="100">
           </div>
           <div class="row">
             <span></span>
