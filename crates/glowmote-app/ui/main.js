@@ -1111,14 +1111,15 @@ try {
   setFlickerColors(FLICKER_PRESETS[0][1]);
 }
 
-// Single-point effects: sequential BLE writes, never queue overlapping frames.
+// Random point effects: sequential BLE writes, never queue overlapping frames.
 let pointMode = 0;
 let pointRequest = 0;
 function selectPoint(mode) {
   pointMode = mode;
   $("flicker-controls").hidden = true;
   $("point-controls").hidden = false;
-  $("point-hint").textContent = mode ? "Egyetlen véletlen LED fokozatosan felragyog, majd elhalványul." : "Egyetlen véletlen LED azonnal kigyullad, majd kialszik.";
+  $("point-hint").textContent = mode ? "A véletlen fénypontok fokozatosan felragyognak, majd elhalványulnak." : "A véletlen fénypontok azonnal kigyulladnak, majd kialszanak.";
+  updatePointCount();
   startPoint();
 }
 const pointWait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -1129,6 +1130,8 @@ async function startPoint() {
   const token = ++pointToken;
   const count = ledCount();
   const mode = pointMode;
+  const amount = Math.min(count, Number($("point-count").value) || 1);
+  const independent = $("point-independent").checked;
   showPower(true);
   $("point-play").disabled = true;
   pointTask = (async () => {
@@ -1142,6 +1145,10 @@ async function startPoint() {
       await invoke("diy", {on:true});
       entered = true;
       await invoke("diy_fill", {leds:count, rgb:"#000000", brightness:100});
+      if (amount > 1) {
+        await multiPoint({count, amount, independent, mode, alive, pixel});
+        return;
+      }
       while (alive()) {
         index = count === 1 ? 0 : (index < 0 ? Math.floor(Math.random()*count) : (index+1+Math.floor(Math.random()*(count-1)))%count);
         const rgb = balance($("point-color").value);
@@ -1182,3 +1189,72 @@ $("point-stop").addEventListener("click", () => { pointRequest++; stopPoint(); }
 for (const id of ["point-speed", "point-brightness"]) {
   $(id).addEventListener("input", () => { $(id+"-value").textContent = $(id).value+"%"; });
 }
+
+// A slot owns one distinct LED. Its off frame is sent before it moves.
+async function multiPoint({count, amount, independent, mode, alive, pixel}) {
+  const black = "#000000";
+  const shuffled = Array.from({length:count}, (_,i)=>i);
+  for (let i=count-1;i>0;i--) {
+    const j=Math.floor(Math.random()*(i+1));
+    [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+  }
+  const slots=shuffled.slice(0,amount).map((index,i)=>({index, phase:independent?i/amount:0}));
+  let previous=Array(count).fill(black);
+  let tick=0;
+  while (alive()) {
+    const speed=Number($("point-speed").value);
+    const slow=(100-speed)/99;
+    const duration=35+1927*slow;
+    const steps=mode ? (speed>=85?4:speed>=65?6:8)*2 : (independent?Math.max(4,Math.min(16,amount)):1);
+    const cycle=steps+1;
+    const rgb=balance($("point-color").value);
+    const max=Number($("point-brightness").value)/100;
+    const frame=Array(count).fill(black);
+    const occupied=new Set(slots.map(s=>s.index));
+    for (const slot of slots) {
+      const phase=(tick+Math.floor(slot.phase*cycle))%cycle;
+      if (phase===0 && tick>0) {
+        const free=[];
+        for(let i=0;i<count;i++) if(!occupied.has(i)) free.push(i);
+        if(free.length) {
+          occupied.delete(slot.index);
+          slot.index=pick(free);
+          occupied.add(slot.index);
+        }
+      }
+      // Last frame is always dark; the next cycle can safely choose a new LED.
+      const level=phase===steps?0:mode?Math.sin(Math.PI*(phase+1)/(steps+1)):1;
+      frame[slot.index]=mix(black,rgb,max*level);
+    }
+    const changed=[];
+    for(let i=0;i<count;i++) if(frame[i]!==previous[i]) changed.push(i);
+    if(changed.length>8) {
+      if (!alive()) break;
+      await invoke("diy_upload", {pixels:frame});
+    } else {
+      // Turn off old points before turning on new ones.
+      changed.sort((a,b)=>Number(frame[a]!==black)-Number(frame[b]!==black));
+      for(const i of changed) {
+        if(!alive()) break;
+        await pixel(i,frame[i],100);
+      }
+    }
+    previous=frame;
+    tick++;
+    if(alive()) await pointWait(mode?Math.max(25,duration/steps):independent?Math.max(25,duration/steps):tick%cycle===0?5+35*slow:duration);
+  }
+}
+function updatePointCount() {
+  const input=$("point-count");
+  input.max=ledCount();
+  input.value=Math.min(ledCount(),Math.max(1,Number(input.value)||1));
+  $("point-count-value").textContent=input.value+" / "+input.max;
+}
+$("point-count").addEventListener("input",updatePointCount);
+$("point-count").addEventListener("change",()=>{if(pointTask) startPoint();});
+$("point-independent").addEventListener("change",()=>{
+  $("point-sync-hint").textContent=$("point-independent").checked?"A fénypontok külön időpontokban váltanak helyet.":"A fénypontok egyszerre váltanak helyet.";
+  if(pointTask) startPoint();
+});
+$("leds").addEventListener("input",updatePointCount);
+updatePointCount();

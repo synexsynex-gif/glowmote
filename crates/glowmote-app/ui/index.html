@@ -88,6 +88,9 @@
           <label class="inline">Szín <input id="point-color" type="color" value="#ffffff"></label>
           <div class="slider"><label for="point-speed">Sebesség <output id="point-speed-value">50%</output></label><input id="point-speed" type="range" min="1" max="100" value="50"></div>
           <div class="slider"><label for="point-brightness">Fényerő <output id="point-brightness-value">100%</output></label><input id="point-brightness" type="range" min="1" max="100" value="100"></div>
+          <div class="slider"><label for="point-count">Világító LED-ek száma <output id="point-count-value">1</output></label><input id="point-count" type="range" min="1" max="400" value="1"></div>
+          <label class="inline toggle-row">Független váltás <span class="switch"><input id="point-independent" type="checkbox"><span></span></span></label>
+          <p id="point-sync-hint" class="hint">A fénypontok egyszerre váltanak helyet.</p>
           <div class="row"><button id="point-stop" type="button">Leállítás</button><button id="point-play" class="primary" type="button">Indítás</button></div>
         </div>
         <div id="effect-controls" class="stack" hidden>
