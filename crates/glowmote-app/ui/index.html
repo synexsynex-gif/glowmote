@@ -83,6 +83,13 @@
             <button id="flicker-play" class="primary" type="button">Pislákolás</button>
           </div>
         </div>
+        <div id="point-controls" class="stack" hidden>
+          <p id="point-hint" class="hint"></p>
+          <label class="inline">Szín <input id="point-color" type="color" value="#ffffff"></label>
+          <div class="slider"><label for="point-speed">Sebesség <output id="point-speed-value">50%</output></label><input id="point-speed" type="range" min="1" max="100" value="50"></div>
+          <div class="slider"><label for="point-brightness">Fényerő <output id="point-brightness-value">100%</output></label><input id="point-brightness" type="range" min="1" max="100" value="100"></div>
+          <div class="row"><button id="point-stop" type="button">Leállítás</button><button id="point-play" class="primary" type="button">Indítás</button></div>
+        </div>
         <div id="effect-controls" class="stack" hidden>
           <div class="row">
             <label class="inline">Háttér <input id="effect-second" class="mini-color" type="color" value="#000000"></label>

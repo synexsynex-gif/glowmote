@@ -16,7 +16,14 @@ function setLink(state, text) {
   $("link-text").textContent = text;
 }
 
+let pointTask = null;
+let pointToken = 0;
+async function stopPoint() {
+  pointToken++;
+  if (pointTask) await pointTask;
+}
 async function run(command, args) {
+  if (!['info', 'status', 'timers'].includes(command)) await stopPoint();
   try {
     return await invoke(command, args);
   } catch (e) {
@@ -102,6 +109,7 @@ function showDisconnected(text = "Nincs kapcsolat") {
 }
 
 async function connect(name) {
+  await stopPoint();
   setLink("busy", `Csatlakozás: ${name}…`);
   setStatus("");
   $("controls").inert = true;
@@ -1000,6 +1008,7 @@ const FLICKER_PRESETS = [
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 function candle() {
+  $("point-controls").hidden = true;
   $("flicker-controls").hidden = true;
   $("color-effects").children[BREATHE].click();
   $("effect-second").value = "#5a1800";
@@ -1048,6 +1057,7 @@ function flicker() {
 }
 
 function selectFlickerMode(mode) {
+  $("point-controls").hidden = true;
   flickerMode = mode;
   $("flicker-controls").hidden = false;
   $("star-brightness-row").hidden = mode !== 0;
@@ -1079,6 +1089,8 @@ $("moods").replaceChildren(
     setFlickerColors(["#ffffff"]);
     flicker();
   }),
+  swatchButton("Véletlen fénypont", ["#ffffff", "#000000"], () => selectPoint(0)),
+  swatchButton("Pulzáló fénypont", ["#000000", "#ffffff", "#000000"], () => selectPoint(1)),
 );
 $("flicker-presets").replaceChildren(...FLICKER_PRESETS.map(([name, colors]) =>
   swatchButton(name, colors, () => { setFlickerColors(colors); flicker(); })));
@@ -1097,4 +1109,73 @@ try {
   setFlickerColors(Array.isArray(saved) && saved.length ? saved : FLICKER_PRESETS[0][1]);
 } catch {
   setFlickerColors(FLICKER_PRESETS[0][1]);
+}
+
+// Single-point effects: sequential BLE writes, never queue overlapping frames.
+let pointMode = 0;
+let pointRequest = 0;
+function selectPoint(mode) {
+  pointMode = mode;
+  $("flicker-controls").hidden = true;
+  $("point-controls").hidden = false;
+  $("point-hint").textContent = mode ? "Egyetlen véletlen LED fokozatosan felragyog, majd elhalványul." : "Egyetlen véletlen LED azonnal kigyullad, majd kialszik.";
+  startPoint();
+}
+const pointWait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function startPoint() {
+  const request = ++pointRequest;
+  await stopPoint();
+  if (request !== pointRequest || $("link").dataset.state !== "on") return;
+  const token = ++pointToken;
+  const count = ledCount();
+  const mode = pointMode;
+  showPower(true);
+  $("point-play").disabled = true;
+  pointTask = (async () => {
+    let index = -1;
+    let entered = false;
+    const alive = () => token === pointToken && $("link").dataset.state === "on";
+    const pixel = (i, rgb, brightness) => invoke("diy_pixel", {index:i, leds:count, rgb, brightness});
+    try {
+      await diyQueue;
+      if (!alive()) return;
+      await invoke("diy", {on:true});
+      entered = true;
+      await invoke("diy_fill", {leds:count, rgb:"#000000", brightness:100});
+      while (alive()) {
+        index = count === 1 ? 0 : (index < 0 ? Math.floor(Math.random()*count) : (index+1+Math.floor(Math.random()*(count-1)))%count);
+        const rgb = balance($("point-color").value);
+        const max = Number($("point-brightness").value);
+        const duration = 180 + (100-Number($("point-speed").value))*18;
+        if (mode === 0) {
+          await pixel(index,rgb,max);
+          await pointWait(duration);
+        } else {
+          const steps = 8;
+          for (let j=1; j<steps*2 && alive(); j++) {
+            const level = Math.sin(Math.PI*j/(steps*2));
+            await pixel(index,rgb,Math.max(1,Math.round(max*level)));
+            await pointWait(duration/(steps*2));
+          }
+        }
+        await pixel(index,"#000000",100);
+        if (alive()) await pointWait(40);
+      }
+    } catch(e) { setStatus(String(e),true); }
+    finally {
+      if (entered) {
+        try { await invoke("diy_fill", {leds:count,rgb:"#000000",brightness:100}); } catch {}
+        try { await invoke("diy", {on:false,keep:true}); } catch {}
+      }
+      $("point-play").disabled = false;
+    }
+  })();
+  const task = pointTask;
+  await task;
+  if (pointTask === task) pointTask = null;
+}
+$("point-play").addEventListener("click", startPoint);
+$("point-stop").addEventListener("click", () => { pointRequest++; stopPoint(); });
+for (const id of ["point-speed", "point-brightness"]) {
+  $(id).addEventListener("input", () => { $(id+"-value").textContent = $(id).value+"%"; });
 }
