@@ -29,7 +29,7 @@ async function run(command, args) {
   } catch (e) {
     const message = String(e);
     setStatus(message, true);
-    if (message === "not connected") showDisconnected("Kapcsolat megszakadt");
+    if (message === "not connected") showDisconnected("Connection lost");
   }
 }
 
@@ -38,12 +38,12 @@ async function run(command, args) {
 async function scan() {
   const before = [$("link").dataset.state, $("link-text").textContent];
   $("scan").disabled = true;
-  setLink("busy", "Keresés…");
+  setLink("busy", "Scanning…");
   try {
     const names = await invoke("scan_lights");
     $("devices").replaceChildren(...names.map(deviceButton));
     if (before[0] === "on") markCurrent(before[1]);
-    setStatus(names.length ? "" : "Nem található fényfüzér. Zárd be a gyári alkalmazást, majd keress újra.");
+    setStatus(names.length ? "" : "No lights found. Close the vendor app and scan again.");
   } catch (e) {
     setStatus(String(e), true);
   } finally {
@@ -90,12 +90,12 @@ async function showConnected(name) {
   $("disconnect").hidden = false;
   setLink("on", name);
   const info = await run("info");
-  $("info-model").textContent = info ? info.model ?? "Ezen a platformon nem érhető el" : "–";
+  $("info-model").textContent = info ? info.model ?? "unavailable on this platform" : "–";
   $("info-firmware").textContent = info?.firmware?.filter(Boolean).join(" · ") || "–";
   $("link").title = info ? [info.model, ...info.firmware].filter(Boolean).join(" · ") : "";
 }
 
-function showDisconnected(text = "Nincs kapcsolat") {
+function showDisconnected(text = "Not connected") {
   markCurrent(null);
   $("controls").inert = true;
   $("disconnect").hidden = true;
@@ -110,7 +110,7 @@ function showDisconnected(text = "Nincs kapcsolat") {
 
 async function connect(name) {
   await stopPoint();
-  setLink("busy", `Csatlakozás: ${name}…`);
+  setLink("busy", `Connecting to ${name}…`);
   setStatus("");
   $("controls").inert = true;
   $("diy-mode").checked = false;
@@ -141,12 +141,12 @@ async function resume() {
   }
   const last = lastLight();
   if (!last) return;
-  setStatus(`Keresés: ${last}…`);
+  setStatus(`Looking for ${last}…`);
   await scan();
   if ([...$("devices").querySelectorAll("button")].some((b) => b.textContent === last)) {
     await connect(last);
   } else {
-    setStatus(`${last} nem található. Zárd be a gyári alkalmazást, majd keress újra.`);
+    setStatus(`${last} not found. Close the vendor app, then scan.`);
   }
 }
 
@@ -186,8 +186,8 @@ const signed = (v, low, high) => (v === 0 ? "0" : `${Math.abs(v)} ${v < 0 ? low 
 function showWb() {
   for (const key of WB_KEYS) $(`wb-${key}`).value = wb[key];
   for (const ch of ["r", "g", "b"]) $(`wb-${ch}-value`).textContent = `${wb[ch]}%`;
-  $("wb-temp-value").textContent = signed(wb.temp, "hideg", "meleg");
-  $("wb-tint-value").textContent = signed(wb.tint, "zöld", "bíbor");
+  $("wb-temp-value").textContent = signed(wb.temp, "cool", "warm");
+  $("wb-tint-value").textContent = signed(wb.tint, "green", "magenta");
 }
 
 // Gains only ever reduce a channel, so a balanced color never exceeds what was picked.
@@ -271,13 +271,13 @@ $("brightness").addEventListener("input", () => {
 // Effects: names come from the firmware's renderers; only captured modes are enabled.
 
 const COLOR_EFFECTS = [
-  "Állandó", "Futó sáv", "Halmozás", "Meteor", "Pulzáló hullám",
-  "Futófény", "Futó pont", "Sávpásztázás", "Lélegzés", "Villogás",
+  "Static", "Running bar", "Stacking", "Meteor", "Pulse wave",
+  "Theater chase", "Running dot", "Bar sweep", "Breathe", "Strobe",
 ];
 const COLOR_CAPTURED = new Set([0, 1]);
 const SCENE_EFFECTS = [
-  "Gördülő sávok", "Csillogás", "Színváltó söprés", "Függöny", "Üldöző pontok", "Áthaladó sáv",
-  "Halmozott kitöltés", "Meteorcsóvák", "Pulzáló hullámok", "Áramló színátmenet", "Ugrás", "Lélegzés",
+  "Scrolling bands", "Twinkle", "Color wipe", "Curtain", "Chasing dots", "Bar pass",
+  "Stacking fill", "Meteor tails", "Pulse waves", "Gradient flow", "Jump", "Breathe",
 ];
 const SCENE_CAPTURED = new Set([0, 1, 7, 8, 9]);
 
@@ -331,8 +331,8 @@ for (const id of ["effect-second", "effect-reverse"]) $(id).addEventListener("in
 // Effect names come from the firmware's renderers; 0-2 are captured.
 
 const MUSIC_EFFECTS = [
-  "Színes üstökösök", "Középről kifelé", "Szélektől befelé", "Ütemvillanás", "Pontfolyam",
-  "Hangerőmérő", "Középső szintmérő", "Szivárványos szintmérő", "Váltakozó szintmérő", "Befelé haladó szintmérő",
+  "Color comets", "Center-out comets", "Edge-in pulses", "Beat flash", "Dot stream",
+  "Level meter", "Center meter", "Rainbow center meter", "Cycling center meter", "Edge-in meter",
 ];
 
 let musicEffect = 0;
@@ -456,13 +456,13 @@ for (const tab of document.querySelectorAll('[role="tab"]')) {
 
 const RAINBOW = ["#ff0000", "#ffa200", "#ffff00", "#00ff00", "#00ffff", "#0000ff", "#ff00ff"];
 const SCENE_PRESETS = [
-  ["Szivárvány", RAINBOW],
-  ["Ünnepi", ["#ff3b30", "#34c759"]],
-  ["Cukorpálca", ["#ff3b30", "#ffffff"]],
-  ["Óceán", ["#007aff", "#00c7be", "#ffffff"]],
-  ["Naplemente", ["#ff9500", "#ff2d92", "#af52de"]],
-  ["Kísérteties", ["#ff9500", "#af52de", "#34c759"]],
-  ["Jég", ["#ffffff", "#30b0ff"]],
+  ["Rainbow", RAINBOW],
+  ["Holiday", ["#ff3b30", "#34c759"]],
+  ["Candy cane", ["#ff3b30", "#ffffff"]],
+  ["Ocean", ["#007aff", "#00c7be", "#ffffff"]],
+  ["Sunset", ["#ff9500", "#ff2d92", "#af52de"]],
+  ["Spooky", ["#ff9500", "#af52de", "#34c759"]],
+  ["Ice", ["#ffffff", "#30b0ff"]],
 ];
 const MAX_SCENE_COLORS = 7;
 // The light gives each color one band of its configured LED count, so on a shorter strip the
@@ -560,7 +560,7 @@ $("scene-play").addEventListener("click", playScene);
 
 // Timers: the light cannot report its timers, so the last saved ones are remembered here.
 
-const WEEKDAYS = ["H", "K", "Sze", "Cs", "P", "Szo", "V"];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function timerField(id) {
   const box = $(id);
@@ -623,12 +623,12 @@ $("timers-save").addEventListener("click", async () => {
   const on = readTimer(timerOn);
   const off = readTimer(timerOff);
   if ((on && Number.isNaN(on.hour)) || (off && Number.isNaN(off.hour))) {
-    setStatus("Adj meg időpontot minden aktív időzítőhöz", true);
+    setStatus("Pick a time for each enabled timer", true);
     return;
   }
   if ((await run("timers", { now, on, off })) !== undefined) {
     try { localStorage.setItem("timers", JSON.stringify({ on, off })); } catch {}
-    setStatus("Időzítők mentve a füzérre");
+    setStatus("Timers saved to the light");
   }
 });
 
@@ -705,13 +705,13 @@ function armView(label, indexes) {
   head.className = "arm-head";
   const ctrl = document.createElement("span");
   ctrl.className = "ctrl";
-  ctrl.textContent = "Vezérlő";
+  ctrl.textContent = "Controller";
   const text = document.createElement("span");
   text.className = "arm-label";
   text.textContent = `${label} · ${indexes[0]} → ${indexes.at(-1)}`;
   const toggle = document.createElement("button");
   toggle.type = "button";
-  toggle.textContent = section.classList.contains("collapsed") ? "Mutat" : "Elrejt";
+  toggle.textContent = section.classList.contains("collapsed") ? "Show" : "Hide";
   toggle.addEventListener("click", () => {
     hiddenArms = hiddenArms.includes(label) ? hiddenArms.filter((l) => l !== label) : [...hiddenArms, label];
     saveLayout();
@@ -952,7 +952,7 @@ function showDesigns() {
 $("design-save").addEventListener("click", () => {
   const name = $("design-name").value.trim();
   if (!name || design.size === 0) {
-    setStatus(design.size ? "Először nevezd el a mintát." : "Először fess ki néhány LED-et.", true);
+    setStatus(design.size ? "Name the design first." : "Paint something first.", true);
     return;
   }
   storeDesigns({ ...loadDesigns(), [name]: [...design] });
@@ -997,13 +997,13 @@ resume();
 
 const BREATHE = 8;
 const FLICKER_PRESETS = [
-  ["Gyertya", ["#ff7a12", "#ff8f1f", "#ff6a00", "#ffa040", "#ff5a00"]],
+  ["Candle", ["#ff7a12", "#ff8f1f", "#ff6a00", "#ffa040", "#ff5a00"]],
   ["Halloween", ["#ff5a00", "#ff7a00", "#8a00ff", "#5a00c8", "#39ff14"]],
-  ["Boszorkány", ["#39ff14", "#7a00ff", "#00ff80"]],
-  ["Vérhold", ["#ff0000", "#b00000", "#ff3000"]],
-  ["Csillagos égbolt", ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"]],
-  ["Meleg csillagok", ["#ffd8a8", "#fff4df", "#ffffff"]],
-  ["Északi fény", ["#00ff80", "#00c7be", "#007aff", "#af52de"]],
+  ["Witch", ["#39ff14", "#7a00ff", "#00ff80"]],
+  ["Blood moon", ["#ff0000", "#b00000", "#ff3000"]],
+  ["Starry sky", ["#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"]],
+  ["Warm stars", ["#ffd8a8", "#fff4df", "#ffffff"]],
+  ["Aurora", ["#00ff80", "#00c7be", "#007aff", "#af52de"]],
 ];
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -1061,8 +1061,8 @@ function selectFlickerMode(mode) {
   flickerMode = mode;
   $("flicker-controls").hidden = false;
   $("star-brightness-row").hidden = mode !== 0;
-  $("flicker-hint").textContent = mode === 0 ? "A LED-ek eltérő sebességgel, átmenet nélkül villognak." : "Minden LED külön színt és saját pulzálási sebességet kap.";
-  $("flicker-play").textContent = mode === 0 ? "Csillagszikrázás" : "Pislákolás";
+  $("flicker-hint").textContent = mode === 0 ? "LEDs flash at different speeds without fading." : "Each LED gets its own color and breathing speed.";
+  $("flicker-play").textContent = mode === 0 ? "Star sparkle" : "Flicker";
 }
 $("star-brightness").addEventListener("input", () => { $("star-brightness-value").textContent = `${$("star-brightness").value}%`; });
 $("star-brightness").addEventListener("change", flicker);
@@ -1079,18 +1079,18 @@ function swatchButton(name, colors, action) {
 }
 
 $("moods").replaceChildren(
-  swatchButton("Gyertya", ["#ff8a1a", "#5a1800"], candle),
-  swatchButton("Pislákolás", FLICKER_PRESETS[0][1], () => {
+  swatchButton("Candle", ["#ff8a1a", "#5a1800"], candle),
+  swatchButton("Flicker", FLICKER_PRESETS[0][1], () => {
     selectFlickerMode(1);
     flicker();
   }),
-  swatchButton("Csillagszikrázás", ["#ffffff", "#000000"], () => {
+  swatchButton("Star sparkle", ["#ffffff", "#000000"], () => {
     selectFlickerMode(0);
     setFlickerColors(["#ffffff"]);
     flicker();
   }),
-  swatchButton("Véletlen fénypont", ["#ffffff", "#000000"], () => selectPoint(0)),
-  swatchButton("Pulzáló fénypont", ["#000000", "#ffffff", "#000000"], () => selectPoint(1)),
+  swatchButton("Random light point", ["#ffffff", "#000000"], () => selectPoint(0)),
+  swatchButton("Pulsing light point", ["#000000", "#ffffff", "#000000"], () => selectPoint(1)),
 );
 $("flicker-presets").replaceChildren(...FLICKER_PRESETS.map(([name, colors]) =>
   swatchButton(name, colors, () => { setFlickerColors(colors); flicker(); })));
@@ -1118,7 +1118,7 @@ function selectPoint(mode) {
   pointMode = mode;
   $("flicker-controls").hidden = true;
   $("point-controls").hidden = false;
-  $("point-hint").textContent = mode ? "A véletlen fénypontok fokozatosan felragyognak, majd elhalványulnak." : "A véletlen fénypontok azonnal kigyulladnak, majd kialszanak.";
+  $("point-hint").textContent = mode ? "Random light points gradually brighten and fade." : "Random light points switch on and off instantly.";
   updatePointCount();
   startPoint();
 }
@@ -1257,7 +1257,7 @@ function updatePointCount() {
 $("point-count").addEventListener("input",updatePointCount);
 $("point-count").addEventListener("change",()=>{if(pointTask) startPoint();});
 $("point-independent").addEventListener("change",()=>{
-  $("point-sync-hint").textContent=$("point-independent").checked?"A fénypontok külön időpontokban váltanak helyet.":"A fénypontok egyszerre váltanak helyet.";
+  $("point-sync-hint").textContent=$("point-independent").checked?"Light points change positions independently.":"Light points change positions together.";
   if(pointTask) startPoint();
 });
 $("leds").addEventListener("input",updatePointCount);
