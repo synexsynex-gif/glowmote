@@ -1200,20 +1200,26 @@ async function multiPoint({count, amount, independent, mode, alive, pixel}) {
   }
   const slots=shuffled.slice(0,amount).map((index,i)=>({index, phase:independent?i/amount:0}));
   let previous=Array(count).fill(black);
-  let tick=0;
+  let last=performance.now();
   while (alive()) {
+    const started=performance.now();
     const speed=Number($("point-speed").value);
     const slow=(100-speed)/99;
     const duration=35+1927*slow;
-    const steps=mode ? (speed>=85?4:speed>=65?6:8)*2 : (independent?Math.max(4,Math.min(16,amount)):1);
-    const cycle=steps+1;
+    const steps=mode ? (speed>=85?4:speed>=65?6:8)*2 : 1;
+    const interval=mode ? Math.max(25,duration/steps) : Math.max(15,Math.min(50,duration/4));
+    const period=mode ? Math.max(duration,interval*steps)+interval : duration+5+35*slow;
+    // Advance by elapsed time, not by the number of completed BLE writes.
+    const advance=Math.min((started-last)/period, mode ? 1/steps : 0.5);
+    last=started;
     const rgb=balance($("point-color").value);
     const max=Number($("point-brightness").value)/100;
     const frame=Array(count).fill(black);
     const occupied=new Set(slots.map(s=>s.index));
     for (const slot of slots) {
-      const phase=(tick+Math.floor(slot.phase*cycle))%cycle;
-      if (phase===0 && tick>0) {
+      slot.phase+=advance;
+      if(slot.phase>=1) {
+        slot.phase%=1;
         const free=[];
         for(let i=0;i<count;i++) if(!occupied.has(i)) free.push(i);
         if(free.length) {
@@ -1222,17 +1228,16 @@ async function multiPoint({count, amount, independent, mode, alive, pixel}) {
           occupied.add(slot.index);
         }
       }
-      // Last frame is always dark; the next cycle can safely choose a new LED.
-      const level=phase===steps?0:mode?Math.sin(Math.PI*(phase+1)/(steps+1)):1;
+      const level=mode ? (slot.phase>=1-interval/period?0:Math.sin(Math.PI*slot.phase/(1-interval/period))) : Number(slot.phase<duration/period);
       frame[slot.index]=mix(black,rgb,max*level);
     }
     const changed=[];
     for(let i=0;i<count;i++) if(frame[i]!==previous[i]) changed.push(i);
-    if(changed.length>8) {
+    // Keep individual RGB intensity updates for small changes; batch larger frames.
+    if(changed.length>2) {
       if (!alive()) break;
       await invoke("diy_upload", {pixels:frame});
     } else {
-      // Turn off old points before turning on new ones.
       changed.sort((a,b)=>Number(frame[a]!==black)-Number(frame[b]!==black));
       for(const i of changed) {
         if(!alive()) break;
@@ -1240,8 +1245,7 @@ async function multiPoint({count, amount, independent, mode, alive, pixel}) {
       }
     }
     previous=frame;
-    tick++;
-    if(alive()) await pointWait(mode?Math.max(25,duration/steps):independent?Math.max(25,duration/steps):tick%cycle===0?5+35*slow:duration);
+    if(alive()) await pointWait(Math.max(0,interval-(performance.now()-started)));
   }
 }
 function updatePointCount() {
